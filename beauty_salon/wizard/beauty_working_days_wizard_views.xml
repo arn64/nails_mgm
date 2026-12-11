@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beauty_working_days_wizard_form" model="ir.ui.view">
+        <field name="name">beauty.working.days.wizard.form</field>
+        <field name="model">beauty.working.days.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Días de trabajo">
+                <div class="alert alert-info" role="status">
+                    <p>
+                        Marca los días en que las clientas pueden reservar desde la web.
+                        Los días sin marcar no aparecen en el calendario de reservas.
+                        Las citas que crea el salón desde aquí(<b>interfaz administrativa</b>) no se limitan.
+                    </p>
+                </div>                
+                <group>
+                    <field name="day_ids" widget="many2many_checkboxes"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Guardar" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beauty_working_days_wizard" model="ir.actions.act_window">
+        <field name="name">Días de trabajo</field>
+        <field name="res_model">beauty.working.days.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

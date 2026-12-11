@@ -2,8 +2,8 @@ from datetime import date, datetime, timedelta
 
 import pytz
 
-from odoo.exceptions import ValidationError
-from odoo.tests.common import TransactionCase
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests.common import TransactionCase, new_test_user
 
 
 def havana_utc(year, month, day, hour, minute=0):
@@ -25,6 +25,10 @@ class TestBeautyBooking(TransactionCase):
             "duration": 1.0,
         })
         self.Appointment = self.env["beauty.appointment"]
+        # Días de trabajo por defecto (lunes a viernes), sea cual sea la base.
+        self.env["ir.config_parameter"].sudo().set_param(
+            self.Appointment.BOOKING_WEEKDAYS_PARAM, False
+        )
 
     def _next_workday(self):
         day = self.Appointment._booking_tz().localize(
@@ -191,8 +195,58 @@ class TestBeautyBooking(TransactionCase):
                 start_utc_str=slots[0]["start_utc"],
             )
 
-    def test_weekend_slots_are_available_and_require_confirmation(self):
+    def _next_weekend_days(self):
         today = datetime.now(self.Appointment._booking_tz()).date()
+        return [
+            next(
+                today + timedelta(days=i)
+                for i in range(1, 8)
+                if (today + timedelta(days=i)).weekday() == weekday
+            )
+            for weekday in (5, 6)
+        ]
+
+    def test_default_working_days_exclude_weekend(self):
+        self.env["ir.config_parameter"].sudo().set_param(
+            self.Appointment.BOOKING_WEEKDAYS_PARAM, False
+        )
+        self.assertEqual(self.Appointment._booking_working_weekdays(), {0, 1, 2, 3, 4})
+        days = self.Appointment.get_booking_available_days(
+            self.service.ids, technician_id=self.technician.id
+        )
+        self.assertTrue(days)
+        for entry in days:
+            self.assertLess(date.fromisoformat(entry["date"]).weekday(), 5)
+            self.assertFalse(entry["is_weekend"])
+        for weekend in self._next_weekend_days():
+            self.assertEqual(
+                self.Appointment.get_booking_day_slots(
+                    weekend, self.service.ids, technician_id=self.technician.id
+                ),
+                [],
+            )
+            # Un envío manipulado para un día cerrado también se rechaza.
+            with self.assertRaises(ValidationError):
+                self.Appointment.create_public_booking(
+                    name="Ana", phone="600111222", email="",
+                    service_ids=self.service.ids,
+                    start_utc_str=havana_utc(weekend.year, weekend.month, weekend.day, 10),
+                    technician_id=self.technician.id,
+                )
+
+    def test_configured_working_days_limit_booking(self):
+        # Solo martes y sábado.
+        self.Appointment._booking_set_working_weekdays([1, 5])
+        days = self.Appointment.get_booking_available_days(
+            self.service.ids, technician_id=self.technician.id
+        )
+        self.assertTrue(days)
+        self.assertEqual(
+            {date.fromisoformat(entry["date"]).weekday() for entry in days}, {1, 5}
+        )
+
+    def test_weekend_slots_require_confirmation_when_enabled(self):
+        self.Appointment._booking_set_working_weekdays(range(7))
         days = self.Appointment.get_booking_available_days(
             self.service.ids, technician_id=self.technician.id
         )
@@ -201,12 +255,7 @@ class TestBeautyBooking(TransactionCase):
             self.assertEqual(
                 entry["is_weekend"], date.fromisoformat(entry["date"]).weekday() >= 5
             )
-        for weekday in (5, 6):
-            weekend = next(
-                today + timedelta(days=i)
-                for i in range(1, 8)
-                if (today + timedelta(days=i)).weekday() == weekday
-            )
+        for weekend in self._next_weekend_days():
             entry = next(d for d in days if d["date"] == weekend.isoformat())
             self.assertTrue(entry["is_weekend"])
             slots = self.Appointment.get_booking_day_slots(
@@ -220,6 +269,40 @@ class TestBeautyBooking(TransactionCase):
                 technician_id=self.technician.id,
             )
             self.assertEqual(appointment.state, "to_confirm")
+
+    def test_working_days_wizard(self):
+        Wizard = self.env["beauty.working.days.wizard"]
+        wizard = Wizard.create({})
+        # Por defecto propone de lunes a viernes.
+        self.assertEqual(sorted(wizard.day_ids.mapped("code")), [0, 1, 2, 3, 4])
+        saturday = self.env.ref("beauty_salon.weekday_sat")
+        monday = self.env.ref("beauty_salon.weekday_mon")
+        wizard.day_ids = [(4, saturday.id), (3, monday.id)]
+        wizard.action_apply()
+        self.assertEqual(self.Appointment._booking_working_weekdays(), {1, 2, 3, 4, 5})
+        # Al reabrirlo muestra lo guardado.
+        self.assertEqual(sorted(Wizard.create({}).day_ids.mapped("code")), [1, 2, 3, 4, 5])
+        with self.assertRaises(UserError):
+            Wizard.create({"day_ids": [(5, 0, 0)]}).action_apply()
+        self.assertEqual(self.Appointment._booking_working_weekdays(), {1, 2, 3, 4, 5})
+
+    def test_working_days_require_salon_config_role(self):
+        employee = new_test_user(self.env, login="empleada_salon", groups="base.group_user")
+        owner = new_test_user(
+            self.env, login="duena_salon",
+            groups="base.group_user,beauty_salon.group_beauty_salon_manager",
+        )
+        Wizard = self.env["beauty.working.days.wizard"]
+        with self.assertRaises(AccessError):
+            Wizard.with_user(employee).create({})
+        wizard = Wizard.with_user(owner).create({})
+        wizard.day_ids = [(4, self.env.ref("beauty_salon.weekday_sat").id)]
+        wizard.action_apply()
+        self.assertIn(5, self.Appointment._booking_working_weekdays())
+        # Los administradores de Odoo tienen el rol por herencia.
+        self.assertTrue(
+            self.env.ref("base.user_admin").has_group("beauty_salon.group_beauty_salon_manager")
+        )
 
     def test_booking_outside_windows_is_rejected(self):
         day, slots = self._next_workday()

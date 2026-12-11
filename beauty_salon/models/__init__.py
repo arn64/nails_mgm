@@ -6,3 +6,4 @@ from . import beauty_appointment
 from . import beauty_appointment_finance
 from . import ir_http
 from . import res_partner
+from . import beauty_weekday

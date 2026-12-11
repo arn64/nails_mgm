@@ -9,4 +9,6 @@
     <menuitem id="menu_beauty_clients" name="Clientas" parent="menu_beauty_root" action="action_beauty_clients" sequence="15"/>
     <menuitem id="menu_beauty_services" name="Servicios" parent="menu_beauty_root" action="action_beauty_service" sequence="20"/>
     <menuitem id="menu_beauty_technicians" name="Técnicas" parent="menu_beauty_root" action="action_beauty_technician" sequence="30"/>
+    <menuitem id="menu_beauty_configuration" name="Configuración" parent="menu_beauty_root" sequence="90" groups="beauty_salon.group_beauty_salon_manager"/>
+    <menuitem id="menu_beauty_working_days" name="Días de trabajo" parent="menu_beauty_configuration" action="action_beauty_working_days_wizard" sequence="10" groups="beauty_salon.group_beauty_salon_manager"/>
 </odoo>

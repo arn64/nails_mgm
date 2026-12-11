@@ -26,7 +26,13 @@ En una cita confirmada o realizada, pulse **Registrar cobro** e indique importe,
 
 **Salón de Belleza > Informes > Cobros de citas** muestra el cobrado neto por fecha de pago y estado actual de la cita. Las devoluciones se restan. Estos registros son un control operativo del salón: no crean asientos contables ni concilian facturas de Odoo.
 
-La reserva web está disponible todos los días de 8:30 a 11:30 am y de 1:30 a 4:30 pm. Los sábados y domingos aparecen en amarillo y las solicitudes quedan pendientes de confirmación de la técnica.
+La reserva web está disponible de 8:30 a 11:30 am y de 1:30 a 4:30 pm, solo en los días de trabajo configurados. Por defecto son de lunes a viernes.
+
+Para cambiarlos, entre en **Salón de Belleza > Configuración > Días de trabajo** (requiere el rol **Configuración del salón**), marque los días que el salón abre y pulse **Guardar**. Debe quedar al menos un día marcado. La web no ofrece huecos en los días desactivados y rechaza una reserva enviada para esos días. Las citas creadas desde el backend no se limitan por día, para que el personal pueda hacer excepciones.
+
+El rol **Configuración del salón** da acceso al menú **Configuración**. Para asignarlo, un administrador abre **Ajustes > Usuarios y compañías > Usuarios**, elige el usuario y, en la sección **Salón de Belleza**, selecciona **Configuración del salón**. Los administradores de Odoo ya lo tienen.
+
+Si se activan el sábado o el domingo, esos días aparecen en amarillo en la web y las solicitudes quedan pendientes de confirmación de la técnica.
 
 ## Zona horaria de Cuba
 

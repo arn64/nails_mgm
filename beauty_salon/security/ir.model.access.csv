@@ -4,3 +4,5 @@ access_beauty_technician,beauty.technician,model_beauty_technician,base.group_us
 access_beauty_appointment,beauty.appointment,model_beauty_appointment,base.group_user,1,1,1,0
 access_beauty_appointment_line,beauty.appointment.line,model_beauty_appointment_line,base.group_user,1,0,0,0
 access_beauty_appointment_payment,beauty.appointment.payment,model_beauty_appointment_payment,base.group_user,1,0,1,0
+access_beauty_weekday_user,beauty.weekday.user,model_beauty_weekday,base.group_user,1,0,0,0
+access_beauty_working_days_wizard,beauty.working.days.wizard,model_beauty_working_days_wizard,group_beauty_salon_manager,1,1,1,0

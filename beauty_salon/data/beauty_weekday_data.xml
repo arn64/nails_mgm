@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="weekday_mon" model="beauty.weekday"><field name="name">Lunes</field><field name="code">0</field></record>
+    <record id="weekday_tue" model="beauty.weekday"><field name="name">Martes</field><field name="code">1</field></record>
+    <record id="weekday_wed" model="beauty.weekday"><field name="name">Miércoles</field><field name="code">2</field></record>
+    <record id="weekday_thu" model="beauty.weekday"><field name="name">Jueves</field><field name="code">3</field></record>
+    <record id="weekday_fri" model="beauty.weekday"><field name="name">Viernes</field><field name="code">4</field></record>
+    <record id="weekday_sat" model="beauty.weekday"><field name="name">Sábado</field><field name="code">5</field></record>
+    <record id="weekday_sun" model="beauty.weekday"><field name="name">Domingo</field><field name="code">6</field></record>
+</odoo>

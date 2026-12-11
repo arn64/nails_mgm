@@ -589,6 +589,35 @@ class BeautyAppointment(models.Model):
     BOOKING_SLOT_MINUTES = 30
     BOOKING_DAYS_AHEAD = 14
     BOOKING_MIN_ANTICIPATION_MINUTES = 60
+    # Días de trabajo de la reserva web (date.weekday(): 0 = lunes). Se
+    # configuran en Salón de Belleza > Configuración > Ajustes.
+    BOOKING_WEEKDAYS_PARAM = "beauty_salon.booking_weekdays"
+    BOOKING_DEFAULT_WEEKDAYS = (0, 1, 2, 3, 4)
+    BOOKING_WEEKDAY_NAMES = (
+        "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
+    )
+
+    @api.model
+    def _booking_working_weekdays(self):
+        """Días de la semana abiertos a la reserva web (set de 0-6).
+
+        Sin configurar, de lunes a viernes. Un valor ilegible o vacío
+        también vuelve al valor por defecto para no cerrar la reserva.
+        """
+        raw = self.env["ir.config_parameter"].sudo().get_param(self.BOOKING_WEEKDAYS_PARAM)
+        if raw is None or raw is False:
+            return set(self.BOOKING_DEFAULT_WEEKDAYS)
+        weekdays = set()
+        for part in str(raw).split(","):
+            part = part.strip()
+            if part.isdigit() and int(part) <= 6:
+                weekdays.add(int(part))
+        return weekdays or set(self.BOOKING_DEFAULT_WEEKDAYS)
+
+    @api.model
+    def _booking_set_working_weekdays(self, weekdays):
+        value = ",".join(str(d) for d in sorted(set(weekdays)))
+        self.env["ir.config_parameter"].sudo().set_param(self.BOOKING_WEEKDAYS_PARAM, value)
 
     @api.model
     def _booking_windows_for_services(self, services):
@@ -666,6 +695,8 @@ class BeautyAppointment(models.Model):
         """
         if isinstance(day_date, str):
             day_date = datetime.strptime(day_date, "%Y-%m-%d").date()
+        if day_date.weekday() not in self._booking_working_weekdays():
+            return []
         services = self.env["beauty.service"].browse(service_ids).exists()
         if not services:
             return []
@@ -711,14 +742,20 @@ class BeautyAppointment(models.Model):
 
     @api.model
     def get_booking_available_days(self, service_ids, technician_id=None, days_ahead=None):
-        """Próximos días con al menos un hueco libre, incluidos fines de semana."""
+        """Próximos días de trabajo con al menos un hueco libre.
+
+        Solo se ofrecen los días de la semana activados en los ajustes.
+        """
         days_ahead = days_ahead or self.BOOKING_DAYS_AHEAD
         today = datetime.now(self._booking_tz()).date()
+        working_weekdays = self._booking_working_weekdays()
         result = []
         offset = 0
         while len(result) < days_ahead and offset < days_ahead + 14:
             day = today + timedelta(days=offset)
             offset += 1
+            if day.weekday() not in working_weekdays:
+                continue
             slots = self.get_booking_day_slots(day, service_ids, technician_id)
             if slots:
                 result.append({
@@ -779,6 +816,11 @@ class BeautyAppointment(models.Model):
         # Ventanas en la zona horaria de la técnica asignada.
         tz = self._booking_tz_for_technician(chosen)
         local_start = pytz.utc.localize(start_utc).astimezone(tz)
+        if local_start.weekday() not in self._booking_working_weekdays():
+            raise ValidationError(
+                f"El salón no admite reservas web los "
+                f"{self.BOOKING_WEEKDAY_NAMES[local_start.weekday()]}. Elige otro día."
+            )
         start_minutes = local_start.hour * 60 + local_start.minute
         if not self._booking_slot_in_hours(start_minutes, duration, services):
             raise ValidationError(
